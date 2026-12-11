@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "niduslab-pdf-chatbot"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["pydantic-settings"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+api = ["fastapi==0.167.0", "uvicorn==0.56.0", "python-multipart==0.0.34", "pypdf==7.3.1"]
+ingestion = ["docling[rapidocr]==2.158.0", "PyMuPDF==2.2"]
+vision = ["google-genai==3.9.0"]
+retrieval = [
+    "faiss-cpu==1.16.1",
+    "langchain-core==1.9.4",
+    "numpy>=1.25,<3",
+    "rank-bm25==0.2.2",
+    "sentence-transformers==5.7.0",
+]
+benchmark = ["docling==2.158.0", "pypdf==7.3.1"]
+
+[tool.setuptools.packages.find]
+include = ["app", "app.*"]
+
+[tool.setuptools.package-data]
+app = ["static/*.html", "static/*.css", "static/*.js"]
