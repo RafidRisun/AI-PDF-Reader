@@ -45,6 +45,19 @@ $env:NIDUSLAB_TEXTBOOK_PDF = 'data/Machine_Learning_Essentials.pdf'
 & $py -m pytest -q
 ```
 
+## Structured PDF evidence
+
+Pass the output of `ingest_pdf` and the same source file to `enrich_pdf`. It checks the source fingerprint before adding table Markdown and formula evidence. Raw table rows and source regions remain available alongside any repair. Use `enrich_formulas=True` to run the optional local Docling formula model. Its first run downloads weights.
+
+```python
+from app.ingestion import enrich_pdf, ingest_pdf
+
+path = "data/input.pdf"
+evidence = enrich_pdf(path, ingest_pdf(path, enrich_formulas=True))
+```
+
+For figure descriptions, install `.[vision]` alongside `.[ingestion]` and configure `GOOGLE_API_KEY` on the server or in the ignored `.env`. Pass `GeminiFigureDescriber(settings.google_api_key)` and `FigureCache(settings.data_dir / "figure-descriptions")` as `figure_provider` and `figure_cache`. With the figure provider enabled, Gemini receives each selected figure crop and caption. Completed descriptions are cached under the source PDF fingerprint. [Gemini image input documentation](https://ai.google.dev/gemini-api/docs/image-understanding)
+
 ## Optional Docling benchmark
 
 Install the benchmark extra in a separate environment to reproduce PDF extraction. Put the textbook PDF at the input path below or substitute the path to your local copy. Docling downloads model weights on first use.

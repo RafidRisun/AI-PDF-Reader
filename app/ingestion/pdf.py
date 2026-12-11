@@ -67,6 +67,7 @@ def _convert(
     converters: dict[bool, "DocumentConverter"],
     ocr_language: str,
     artifacts_path: Path | None,
+    enrich_formulas: bool,
 ) -> tuple[str, "DoclingDocument"]:
     from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
     from docling.datamodel.base_models import InputFormat
@@ -79,6 +80,7 @@ def _convert(
             artifacts_path=artifacts_path,
             do_ocr=full_page_ocr,
             do_table_structure=True,
+            do_formula_enrichment=enrich_formulas,
             enable_remote_services=False,
             accelerator_options=AcceleratorOptions(device=AcceleratorDevice.CPU),
             ocr_options=RapidOcrOptions(mode=OcrMode.FULL_PAGE, lang=[ocr_language], backend="onnxruntime"),
@@ -141,7 +143,7 @@ def _elements(
 
         label = CAPTION_LABEL.match(caption or (text if kind == "caption" else ""))
         if kind == "formula":
-            label = EQUATION_LABEL.search(text)
+            label = EQUATION_LABEL.search(item.orig or "") or EQUATION_LABEL.search(text)
 
         item_pages = {region.page for region in regions}
         if len(item_pages) == 1:
@@ -165,12 +167,14 @@ def _elements(
             table_rows=rows,
             header_rows=header_rows,
             original_formula=item.orig if kind == "formula" else None,
+            enriched_formula=(item.text or None) if kind == "formula" else None,
         ))
     return elements
 
 
 def ingest_pdf(
     path: str | Path, *, ocr_language: str = "en", artifacts_path: Path | None = None,
+    enrich_formulas: bool = False,
 ) -> IngestionResult:
     """Extract one local PDF with physical-page provenance and coverage warnings."""
     try:
@@ -195,6 +199,7 @@ def ingest_pdf(
             status, doc = _convert(
                 payload, "document.pdf", page_range, full_page_ocr,
                 converters=converters, ocr_language=ocr_language, artifacts_path=artifacts_path,
+                enrich_formulas=enrich_formulas,
             )
             if status not in {"success", "partial_success"}:
                 raise PdfExtractionError(f"PDF conversion failed for pages {page_span}.")

@@ -11,6 +11,22 @@ class Region:
 
 
 @dataclass(frozen=True, slots=True)
+class TableEvidence:
+    rows: tuple[tuple[str, ...], ...]
+    header_rows: tuple[int, ...]
+    status: Literal["unchanged", "repaired", "unresolved"]
+    markdown: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class FormulaEvidence:
+    native: str
+    enriched: str | None
+    status: Literal["native", "enriched", "geometry", "unresolved"]
+    selected: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Element:
     kind: str
     section: tuple[str, ...]
@@ -21,6 +37,10 @@ class Element:
     table_rows: tuple[tuple[str, ...], ...] = ()
     header_rows: tuple[int, ...] = ()
     original_formula: str | None = None
+    enriched_formula: str | None = None
+    table: TableEvidence | None = None
+    figure_description: str | None = None
+    formula: FormulaEvidence | None = None
 
 
 @dataclass(frozen=True, slots=True)
