@@ -6,10 +6,10 @@ The proposed interface uses responsive HTML, CSS, and vanilla JavaScript served 
 
 | Component | Behavior |
 | --- | --- |
-| PDF upload | Send the selected PDF as multipart field `file` to `POST /documents`. Explain before upload that document excerpts and figure crops may be processed by Gemini. |
+| PDF upload | Send the selected PDF as multipart field `file` to `POST /documents` for local processing. |
 | Processing status | Poll `GET /documents/{document_id}` until ready or failed. Display warnings, support retry, and stop polling when the page closes. |
 | Document selector | List the textbook and this session's uploads by name and status. Allow questions only for ready selections. Clear previous results on selection changes and discard stale responses. |
-| Question form | Provide a labeled multiline field and an Ask button. Trim input and block empty submissions. |
+| Question form | Provide a labeled multiline field and an Ask button. Trim input and block empty submissions. Explain that asking may send retrieved excerpts and one relevant figure crop to Gemini. |
 | Example questions | Show the assignment examples only for the textbook. Selecting an example fills the editable field. |
 | Loading | Announce progress through an accessible status region and prevent duplicate submissions while a request is in flight. |
 | Answer | Render answer text and calculation working with readable line breaks. Display the API's abstention message when evidence is unavailable. |

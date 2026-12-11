@@ -42,6 +42,7 @@ class Element:
     table: TableEvidence | None = None
     figure_description: str | None = None
     formula: FormulaEvidence | None = None
+    figure_text: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -10,6 +10,7 @@ dependencies = ["pydantic-settings"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+api = ["fastapi==0.167.0", "uvicorn==0.56.0", "python-multipart==0.0.34", "pypdf==7.3.1"]
 ingestion = ["docling[rapidocr]==2.158.0", "PyMuPDF==2.2"]
 vision = ["google-genai==3.9.0"]
 retrieval = [
