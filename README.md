@@ -107,6 +107,25 @@ $env:NIDUSLAB_TEXTBOOK_PDF = 'data/Machine_Learning_Essentials.pdf'
 & $py -m pytest -q tests/test_retrieval_integration.py -k house_price
 ```
 
+## Test the API in Swagger
+
+From the repository root, use the project virtual environment and configure `GOOGLE_API_KEY` in the local `.env`. Build the default index once if `data/indexes/index-textbook.zip` is missing. Replace the PDF path below with your local copy. If you set `DEFAULT_DOCUMENT_ID`, use that same ID in the index command.
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+& $py -m pip install -e ".[api,ingestion,retrieval,vision]"
+# Run only if you need to build the default index.
+& $py -m app.retrieval index textbook 'data/Machine_Learning_Essentials.pdf'
+& $py -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+1. Open [Swagger UI](http://127.0.0.1:8000/docs). Expand **POST /ask**, click **Try it out**, and execute with `{"question":"Does ridge or lasso set coefficients exactly to zero?"}`. Look for lasso and a citation to physical page 18.
+2. In **POST /documents**, click **Try it out**, select a small readable PDF in the `file` field, and execute. Copy the `document_id` from the HTTP 202 response.
+3. In **GET /documents/{document_id}**, paste that ID and execute until the response shows `ready`. Processing may take longer on the first run while local model weights load.
+4. In **POST /ask**, send a question about the upload and include its ID, for example `{"question":"What is the payment deadline?","document_id":"<copied ID>"}`. Check the answer and physical citation page against that PDF. Run the question from step 1 again with the ID omitted to confirm the textbook still works.
+
+Use the same Swagger tab for the upload, status, and question requests. The browser sends the session cookie automatically. Opening Swagger in a private window and reusing the upload ID should return HTTP 404. Uploaded figure crops and captions, along with evidence excerpts for answers, may be sent to Gemini.
+
 ## Optional Docling benchmark
 
 Install the benchmark extra in a separate environment to reproduce PDF extraction. Put the textbook PDF at the input path below or substitute the path to your local copy. Docling downloads model weights on first use.

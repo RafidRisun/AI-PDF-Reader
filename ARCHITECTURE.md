@@ -64,6 +64,10 @@ Pre-index the assignment textbook under a configured default ID. Process uploads
 - Store document metadata, chunks, caches, and indexes under the authorized document ID. Publish the completed index atomically. Mark the document failed if there is no usable evidence. Discard incomplete artifacts on failure.
 - `POST /ask` accepts an optional `document_id`. Only omission selects the default textbook. Reject malformed IDs, return 404 for unknown or inaccessible uploads, and return 409 for documents still processing or failed. Never silently redirect an explicit selection.
 
+The local API uses one Uvicorn worker and one background ingestion thread. An HTTP-only session cookie authorizes uploads, and SQLite stores the owner token hash, PDF fingerprint, and processing status under `DATA_DIR/documents`. Each upload has its own folder for the source PDF, figure cache, and index. A restart preserves ready uploads and marks interrupted jobs failed. Before asking an upload, the index loader compares its manifest with the stored PDF fingerprint. The default is pre-indexed under `DATA_DIR/indexes` using `DEFAULT_DOCUMENT_ID`, which defaults to `textbook`.
+
+Uploads are limited to 20 MiB by default. Set `MAX_UPLOAD_BYTES` to change the file size limit. Invalid, unreadable, or encrypted PDFs return 422, and oversized requests return 413. Status warnings include a code and the physical PDF page when available.
+
 ## Offline ingestion
 
 Phase 1 implements `app.ingestion.ingest_pdf(path)` for both document sources. It validates, hashes, and converts the same PDF bytes. PyMuPDF counts physical pages and selects pages with fewer than 12 native letters or digits for local, full-page RapidOCR. Docling converts runs of consecutive pages with the same OCR setting. The result carries physical-page coverage, ordered element metadata, original formula text, and raw table grids with header rows. Collecting `no_text` and `not_processed` separately lets later phases distinguish content gaps from incomplete conversion. Section hierarchy comes from Docling heading levels and continues across page runs.

@@ -1,7 +1,10 @@
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, StringConstraints, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DocumentId = Annotated[str, StringConstraints(strict=True, pattern=r"^[a-z0-9][a-z0-9_-]{0,79}$")]
 
 
 class Settings(BaseSettings):
@@ -11,6 +14,8 @@ class Settings(BaseSettings):
 
     google_api_key: SecretStr | None = None
     data_dir: Path = Path("data")
+    default_document_id: DocumentId = "textbook"
+    max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
 
     @field_validator("google_api_key", mode="before")
     @classmethod
