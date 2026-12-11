@@ -10,6 +10,7 @@ dependencies = ["pydantic-settings"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+ingestion = ["docling[rapidocr]==2.158.0", "PyMuPDF==2.2"]
 benchmark = ["docling==2.158.0", "pypdf==7.3.1"]
 
 [tool.setuptools.packages.find]

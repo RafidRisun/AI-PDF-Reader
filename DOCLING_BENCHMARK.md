@@ -51,6 +51,17 @@ Use Docling as the primary layout parser. Match numbered captions before indexin
 
 The coverage check spans all numbered tables and figures. Content quality findings come from spot checks of cells, figure crops, and the four numbered equations.
 
+## Phase 1 verification
+
+The shared ingestion entry point used Docling 2.158.0, PyMuPDF 2.2, and RapidOCR with ONNX Runtime on Windows and Python 3.12.14. Both opt-in integration tests passed in 347.47 seconds combined, including first-time model downloads. [Reproduction commands](README.md#pdf-ingestion)
+
+| Input | Observed result |
+| --- | --- |
+| Assignment textbook | Processed 48/48 physical pages and linked 15/15 numbered tables and 18/18 numbered figures on the correct pages. Retained unnumbered figures. |
+| Three-page inventory PDF | Retained the unnumbered table on page 1 with the item–count pairs aligned. Recognized the test phrase from the raster-only second page. Reported `no_text` on blank page 3. |
+
+A separate excerpt check compared extracted items with rendered textbook pages. The raw page 13 formula retained the gradient update and its equation number, and the page 16 prose retained the checked coefficient and worked result. On page 18 the exact-zero row aligned with the ridge and lasso columns. The crop from the page 33 bounds contained both thresholds, all branch connectors, and all four outcomes. The page 47 grid still has six columns, and the kernel SVM row retained its scaling value. Table repair and enriched formula validation are Phase 2 work.
+
 ## Reproduce
 
 From a Python 3.12 environment, install the tested Docling and pypdf versions and run the benchmark script twice. Its report includes package version, elapsed time, candidate objects, linked captions, table cells, figure bounds, crop paths, and formula texts. Model weights download on first use.

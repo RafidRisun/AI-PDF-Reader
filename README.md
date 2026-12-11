@@ -1,6 +1,6 @@
 # NidusLab PDF chatbot
 
-The project will answer questions using evidence from a selected PDF. The default document for the NidusLab assignment is *Machine Learning Essentials*. Phase 0 provides the installable Python package and local configuration. See the [roadmap](PROJECT_STATE.md#development-roadmap) for implementation status.
+The project will answer questions using evidence from a selected PDF. The default document for the NidusLab assignment is *Machine Learning Essentials*. The Python package supports local PDF ingestion. See the [roadmap](PROJECT_STATE.md#development-roadmap) for implementation status.
 
 ## Local setup
 
@@ -18,13 +18,32 @@ $py = '.\.venv\Scripts\python.exe'
 & $py -m pytest -q
 ```
 
-The lock records the core and test dependencies verified on Windows with Python 3.12. To resolve development dependencies from `pyproject.toml` when updating the lock, use a fresh environment and `& $py -m pip install -e ".[dev]"` before freezing.
+The lock records the base package and pytest dependencies verified on Windows with Python 3.12. To refresh it, use a fresh environment and `& $py -m pip install -e ".[dev]"` before freezing.
 
 ## Local configuration
 
 The setup checks run without a PDF or Gemini credentials. `Settings()` reads the process environment and an optional `.env` in the current directory. The environment takes precedence, and the default data directory is `data` relative to the working directory.
 
 For later provider integration, copy [`.env.example`](.env.example) to `.env` if you do not already have one. Keep `GOOGLE_API_KEY` in an ignored local `.env` or the server environment. Store local PDFs, indexes, and generated outputs under `data/` or in a temporary directory.
+
+## PDF ingestion
+
+Install the ingestion extra to parse PDFs locally. The first run fetches public layout and table weights and may download OCR weights. The input PDF stays local and the parser runs on CPU. The default OCR language is English. Pass `ocr_language` to `ingest_pdf` for another RapidOCR-supported language. [Docling model setup](https://docling-project.github.io/docling/usage/advanced_options/)
+
+```powershell
+& $py -m pip install -e ".[dev,ingestion]"
+& $py -c "from app.ingestion import ingest_pdf; r = ingest_pdf('data/input.pdf'); print(r.status, r.page_count, len(r.elements), r.issues)"
+```
+
+`ingest_pdf` reads one PDF and returns its SHA-256 fingerprint, extraction status, per-page coverage, and elements in reading order. Regions use physical page numbers starting at 1 and top-left-origin PDF coordinates. An unnumbered figure or table can have a caption and an empty label. `no_text` identifies processed pages where extraction found no usable text. `not_processed` identifies physical pages missing from the parser result. A result is `partial` when Docling reports incomplete processing, physical pages are absent from the conversion, or the entire document has no readable text.
+
+The ordinary pytest suite skips the checks that load model weights. To include them, set the following variables and run the suite. Set `NIDUSLAB_TEXTBOOK_PDF` to your local copy of the assignment PDF. Without that variable, the synthetic layout and OCR check still runs.
+
+```powershell
+$env:NIDUSLAB_VERIFY_INGESTION = '1'
+$env:NIDUSLAB_TEXTBOOK_PDF = 'data/Machine_Learning_Essentials.pdf'
+& $py -m pytest -q
+```
 
 ## Optional Docling benchmark
 
