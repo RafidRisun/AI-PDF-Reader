@@ -4,10 +4,11 @@ from typing import Literal
 
 @dataclass(frozen=True, slots=True)
 class Region:
-    """A physical page (1-based) and a left, top, right, bottom box in PDF points."""
+    """A 1-based physical page, its PDF bounds, and the optional text span."""
 
     page: int
     bounds: tuple[float, float, float, float]
+    charspan: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
