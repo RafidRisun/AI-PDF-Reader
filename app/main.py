@@ -3,9 +3,11 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from functools import cache
+from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import create_router
 from app.chains import AnswerUnavailableError, gemini_generator
@@ -14,6 +16,7 @@ from app.documents.jobs import DocumentStore
 from app.retrieval import SentenceTransformerEmbeddings
 
 logger = logging.getLogger(__name__)
+STATIC_DIR = Path(__file__).with_name("static")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -42,6 +45,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(status_code=503, content={"detail": "Upload storage is unavailable. Try again later."})
 
     api.include_router(create_router(settings, store, embeddings, generator))
+    api.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @api.get("/", include_in_schema=False)
+    def browser():
+        return FileResponse(STATIC_DIR / "index.html")
+
     return api
 
 

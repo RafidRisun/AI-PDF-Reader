@@ -87,6 +87,51 @@ def test_preserves_sections_table_grid_labels_and_physical_pages(tmp_path, monke
     assert picture.label is None
 
 
+def test_figure_before_next_heading_keeps_its_physical_section(tmp_path, monkeypatch):
+    from app.ingestion import pdf as parser
+
+    path = make_pdf(tmp_path / "layout.pdf", "Born digital page with a figure")
+    doc = docling_types.DoclingDocument(name="figure ordering")
+    doc.add_page(page_no=1, size=docling_types.Size(width=600, height=800))
+
+    def region(top, bottom):
+        return docling_types.ProvenanceItem(
+            page_no=1, charspan=(0, 1), bbox=docling_types.BoundingBox(
+                l=20, t=top, r=180, b=bottom, coord_origin="TOPLEFT",
+            ),
+        )
+
+    doc.add_heading(text="First section", level=1, prov=region(20, 40))
+    doc.add_heading(text="Next section", level=1, prov=region(300, 320))
+    caption = doc.add_text(label="caption", text="Figure 1. Results", prov=region(240, 260))
+    doc.add_picture(prov=region(70, 230), caption=caption)
+    monkeypatch.setattr(parser, "_convert", lambda *args, **kwargs: ("success", doc))
+
+    result = ingest_pdf(path)
+    figure = next(item for item in result.elements if item.kind == "figure")
+    assert figure.section == ("First section",)
+
+
+def test_numbered_figure_can_float_onto_the_next_sections_page(tmp_path, monkeypatch):
+    from app.ingestion import pdf as parser
+
+    path = make_pdf(tmp_path / "float.pdf", "First section and next heading", "Figure on its own physical page")
+    doc = docling_types.DoclingDocument(name="cross-page figure")
+    for page in (1, 2):
+        doc.add_page(page_no=page, size=docling_types.Size(width=600, height=800))
+    box = docling_types.BoundingBox(l=20, t=40, r=200, b=100, coord_origin="TOPLEFT")
+    first, second = (docling_types.ProvenanceItem(page_no=page, bbox=box, charspan=(0, 30)) for page in (1, 2))
+    doc.add_heading(text="2.1 Results", level=1, prov=first)
+    doc.add_heading(text="2.2 Discussion", level=1, prov=first)
+    caption = doc.add_text(label="caption", text="Figure 2.1.1. Results", prov=second)
+    doc.add_picture(prov=second, caption=caption)
+    monkeypatch.setattr(parser, "_convert", lambda *args, **kwargs: ("success", doc))
+
+    figure = next(item for item in ingest_pdf(path).elements if item.kind == "figure")
+    assert figure.section == ("2.1 Results",)
+    assert figure.regions[0].page == 2
+
+
 def test_sparse_pages_are_routed_to_ocr_and_coverage_is_reported(tmp_path, monkeypatch):
     from app.ingestion import pdf as parser
 

@@ -9,10 +9,14 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
 _NAME = r"[a-z_][a-z_0-9]*"
+_PHRASE = rf"{_NAME}(?: +{_NAME})*"
 _NUMBER = r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"
 _UNIT = r"[a-z][a-z0-9 +/^-]*"
 _QUANTITY = re.compile(rf"(?P<number>{_NUMBER})(?:\s*(?P<unit>{_UNIT}))?")
-_EQUATION = re.compile(rf"(?P<target>{_NAME})(?:\s*\(in (?P<unit>{_UNIT})\))?\s*=\s*(?P<rhs>[\w .+*/()-]+)")
+_EQUATION = re.compile(rf"(?P<target>{_PHRASE})(?:\s*\(in (?P<unit>{_UNIT})\))?\s*=\s*(?P<rhs>.+)")
+_EQUATION_NUMBER = re.compile(r"\.?\s+\(\d+(?:\.\d+)+\)$")
+_ARITHMETIC = re.compile(r"[a-z0-9_ .+*/()-]+")
+_TABLE_SEPARATOR = re.compile(r":?-{3,}:?")
 _AFFINE = re.compile(
     rf"(?:a model for|the model predicts) (?P<target>[a-z][a-z0-9 -]*) \(in (?P<unit>{_UNIT})\)[^.]*\."
     rf" (?:it|the model) (?:learns|uses|has) an intercept of (?P<intercept>{_NUMBER})(?P<weights>.+)\."
@@ -25,6 +29,11 @@ _UNIT_ALIASES = {
     "m2": "m²", "m 2": "m²", "m^2": "m²",
     "square metres": "m²", "square metre": "m²", "square meters": "m²", "square meter": "m²",
     "year": "years", "thousands of dollars": "thousand dollars",
+}
+_INPUT_ALIASES = {
+    "tp": ("true positive", "true positives"), "fp": ("false positive", "false positives"),
+    "tn": ("true negative", "true negatives"), "fn": ("false negative", "false negatives"),
+    "old_weights": ("old weight",),
 }
 _MAGNITUDE_LIMIT = Decimal("1e18")
 _OPERATIONS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
@@ -86,11 +95,44 @@ def _format_number(value: Decimal) -> str:
     return result.rstrip("0").rstrip(".") if "." in result else result
 
 
+def _arithmetic_expression(text: str) -> str:
+    text = text.strip().replace("×", "*").replace("÷", "/")
+    if not _ARITHMETIC.fullmatch(text):
+        raise UnsupportedCalculation("The formula uses unsupported notation.")
+    return re.sub(rf"\b{_PHRASE}\b", lambda match: match[0].replace(" ", "_"), text)
+
+
+def _table_formula(quote: str, lines: list[str]) -> tuple[str, str] | None:
+    if not (quote.startswith("|") and quote.endswith("|") and quote in lines):
+        return None
+    header = []
+    previous_cells = []
+    for line in lines:
+        if not (line.startswith("|") and line.endswith("|")):
+            header = previous_cells = []
+            continue
+        cells = [cell.strip() for cell in line[1:-1].split("|")]
+        if all(_TABLE_SEPARATOR.fullmatch(cell) for cell in cells):
+            header = previous_cells if len(previous_cells) == len(cells) else []
+        if line == quote and len(cells) == len(header):
+            columns = [i for i, cell in enumerate(header) if cell in {"calculation", "formula", "expression"}]
+            if len(columns) == 1 and columns[0] > 0 and re.fullmatch(_PHRASE, cells[0]):
+                return cells[0], _arithmetic_expression(cells[columns[0]])
+        previous_cells = cells
+    return None
+
+
 def _find_formula(quote: str, evidence: str) -> tuple[str, str, str, dict[str, str]]:
     quote = _normalize(quote)
-    equation = _EQUATION.fullmatch(quote)
-    if equation and any(_normalize(line) == quote for line in evidence.splitlines()):
-        return equation["target"], equation["rhs"].strip(), _unit(equation["unit"]), {}
+    lines = [_normalize(line) for line in evidence.splitlines()]
+    if quote in lines:
+        equation = _EQUATION.fullmatch(_EQUATION_NUMBER.sub("", quote))
+        if equation:
+            return equation["target"], _arithmetic_expression(equation["rhs"]), _unit(equation["unit"]), {}
+        table = _table_formula(quote, lines)
+        if table:
+            target, expression = table
+            return target, expression, "", {}
 
     affine = _AFFINE.fullmatch(quote)
     if not affine or quote not in _normalize(evidence):
@@ -123,8 +165,11 @@ def _stated_values(text: str, name: str, unit: str, *, require_name: bool) -> se
     else:
         unit_suffix = r"(?=\s*(?:[,.;?!)]|and\b|or\b|$))"
     quantity = rf"(?P<number>{_NUMBER}){unit_suffix}{_QUANTITY_END}"
-    name_pattern = rf"\b(?:{re.escape(name)}|{re.escape(name.replace('_', ' '))})(?:\s*(?:=|:)\s*|\s+is\s+|\s+)"
-    matches = list(re.finditer(name_pattern + quantity, text))
+    names = (name, name.replace("_", " "), *_INPUT_ALIASES.get(name, ()))
+    name_pattern = rf"\b(?:{'|'.join(map(re.escape, names))})(?![\w-])"
+    matches = list(re.finditer(name_pattern + r"(?:\s*(?:=|:)\s*|\s+is\s+|\s+)" + quantity, text))
+    if not unit:
+        matches.extend(re.finditer(rf"{_NUMBER_START}(?P<number>{_NUMBER})\s+{name_pattern}", text))
     if not matches and not require_name:
         matches = list(re.finditer(_NUMBER_START + quantity, text))
     return {_decimal(match["number"]) for match in matches}

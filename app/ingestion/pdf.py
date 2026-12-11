@@ -1,5 +1,6 @@
 import re
 from collections import Counter
+from dataclasses import replace
 from hashlib import sha256
 from io import BytesIO
 from itertools import groupby
@@ -21,6 +22,8 @@ CAPTION_LABEL = re.compile(
     re.IGNORECASE,
 )
 EQUATION_LABEL = re.compile(r"\(([A-Z0-9]+(?:\.\d+)+)\)\s*$", re.IGNORECASE)
+SECTION_NUMBER = re.compile(r"^([A-Z0-9]+(?:\.\d+)+)\s", re.IGNORECASE)
+SECTION_NUMBERED_CAPTION = re.compile(r"\s([A-Z0-9]+(?:\.\d+)+)\.\d+[A-Z]?$", re.IGNORECASE)
 
 
 class PdfInputError(ValueError):
@@ -113,6 +116,7 @@ def _elements(
     from docling_core.types.doc import PictureItem, SectionHeaderItem, TableItem, TextItem
 
     elements = []
+    page_headings: dict[int, list[tuple[Region, tuple[str, ...]]]] = {}
     for item, _ in doc.iterate_items(traverse_pictures=True):
         if not isinstance(item, (TextItem, PictureItem, TableItem)):
             continue
@@ -130,6 +134,9 @@ def _elements(
 
         text = (item.text or item.orig) if isinstance(item, TextItem) else ""
         if text.strip() and (kind == "title" or isinstance(item, SectionHeaderItem)):
+            previous_section = tuple(title for _, title in headings)
+            for region in regions:
+                page_headings.setdefault(region.page, []).append((region, previous_section))
             level = 0 if kind == "title" else item.level
             while headings and headings[-1][0] >= level:
                 headings.pop()
@@ -163,9 +170,21 @@ def _elements(
                 if any(character.isalnum() for character in text[start:end]):
                     text_pages.add(prov.page_no)
 
+        section = tuple(title for _, title in headings)
+        if kind in {"figure", "table"}:
+            first_region = regions[0]
+            following = [
+                (heading.bounds[1], previous)
+                for heading, previous in page_headings.get(first_region.page, ())
+                if heading.bounds[1] >= first_region.bounds[3]
+            ]
+            if following:
+                # Docling can emit a floating object after a heading it sits above.
+                section = min(following, key=lambda match: match[0])[1]
+
         elements.append(Element(
             kind=kind,
-            section=tuple(title for _, title in headings),
+            section=section,
             regions=tuple(regions),
             text=text,
             label=label.group(1) if label else None,
@@ -176,6 +195,28 @@ def _elements(
             enriched_formula=(item.text or None) if kind == "formula" else None,
         ))
     return elements
+
+
+def _resolve_caption_sections(elements: list[Element]) -> list[Element]:
+    sections: dict[str, set[tuple[str, ...]]] = {}
+    for element in elements:
+        if element.kind in {"section_header", "title"} and (number := SECTION_NUMBER.match(element.text)):
+            sections.setdefault(number[1].casefold(), set()).add(element.section)
+
+    resolved = []
+    for element in elements:
+        if element.kind in {"figure", "table"} and element.label and element.section:
+            caption_number = SECTION_NUMBERED_CAPTION.search(element.label)
+            current_number = SECTION_NUMBER.match(element.section[-1])
+            if caption_number and current_number:
+                owner = caption_number[1].casefold()
+                current = current_number[1].casefold()
+                candidates = sections.get(owner, set())
+                # Use the numbered heading for floats when both numbers follow the same chapter scheme.
+                if owner != current and owner.split(".")[0] == current.split(".")[0] and len(candidates) == 1:
+                    element = replace(element, section=next(iter(candidates)))
+        resolved.append(element)
+    return resolved
 
 
 def ingest_pdf(
@@ -246,6 +287,6 @@ def ingest_pdf(
         page_count=len(pages),
         status="partial" if incomplete else "success",
         pages=pages,
-        elements=tuple(elements),
+        elements=tuple(_resolve_caption_sections(elements)),
         issues=tuple(issues),
     )
