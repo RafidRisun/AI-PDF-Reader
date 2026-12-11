@@ -15,12 +15,14 @@ The [PRD](PRD.md) covers both the NidusLab textbook evaluation and uploads of ot
 - With the ingestion extra installed, `pip check` reported no broken requirements and the ordinary pytest run passed 17 tests with 2 model tests skipped. The two opt-in model tests passed separately. The base environment still passed its 9 setup tests.
 - Phase 2 repaired the four collapsed table bodies and the split appendix header on textbook excerpts. The local formula check compared four CodeFormulaV2 outputs with rendered equations. Local figure cropping, provider failure handling, and cache isolation passed. The regular suite passed 38 tests with 2 prior model integration checks skipped. [Phase 2 verification](DOCLING_BENCHMARK.md#phase-2-verification)
 - The user ran the live Gemini check for Figure 7.1.1 on physical page 33. The description matched the thresholds and all four outcomes. The second call returned the same description with provider invocation disabled. [Phase 2 verification](DOCLING_BENCHMARK.md#phase-2-verification)
+- The Phase 3 suite passed 51 tests on Windows with Python 3.12.14, including the opt-in retrieval check with Docling and local BGE embeddings. FAISS, BM25, and hybrid search each selected the correct fact and physical page in two PDFs with conflicting deadlines. Two earlier opt-in ingestion checks were skipped. `pip check` reported no broken requirements. [Phase 3 checklist](docs/superpowers/plans/2026-12-11-phase-3.md)
+- The textbook index covered all 48 physical pages with 162 chunks. Hybrid search retrieved the expected evidence first for four reference questions. A separate training-cost question about kernel SVM left the appendix table outside the top five. [Textbook retrieval results](docs/superpowers/plans/2026-12-11-phase-3.md#textbook-retrieval-results)
 
 ## Current handoff
 
-**Phase 2 is complete. Phase 3 is next.** Use the [structured evidence instructions](README.md#structured-pdf-evidence) and the [Phase 2 checklist](docs/superpowers/plans/2026-12-11-phase-2.md). The local repairs and formula decisions were checked on Windows with Python 3.12.14. The parser defaults to English OCR. OCR accuracy beyond the checked synthetic page still needs evaluation.
+**Phase 3 is complete. Phase 4 is next.** Use the [local retrieval instructions](README.md#local-retrieval) to regenerate the textbook index or build one for any other PDF. The retrieval loader accepts the expected PDF fingerprint so callers can check it when opening the selected index. The parser defaults to English OCR. OCR accuracy beyond the checked synthetic page still needs evaluation.
 
-Phase 3 starts with the [backend design](ARCHITECTURE.md#offline-ingestion). Chunk the structured evidence and verify per-document FAISS and BM25 retrieval.
+Phase 4 starts with the [online answering design](ARCHITECTURE.md#online-answering). Pass the retrieved evidence and stable IDs to the answer chain, validate citations, and check calculations and abstention.
 
 ## Development roadmap
 
@@ -29,8 +31,8 @@ Phase 3 starts with the [backend design](ARCHITECTURE.md#offline-ingestion). Chu
 | 0 · Project setup | Complete | Initialized local Git, isolated Python dependencies, protected secrets and local data, and verified setup from a clean environment. |
 | 1 · Shared PDF ingestion | Complete | Parsed the textbook and a differently formatted PDF through the same entry point. Verified physical page metadata, unnumbered content, OCR, and blank-page coverage. |
 | 2 · Structured content | Complete | Verified local table repairs and formula meaning on the benchmark excerpts. Confirmed a correct live Gemini description and a cache hit on physical page 33. |
-| 3 · Retrieval | Next | Chunk and index each document independently. Verify FAISS and BM25 retrieval on known questions and conflicting facts across two PDFs. |
-| 4 · Answers | Planned | Use LangChain and Gemini with validated evidence IDs. Check citations, Python calculations, false premises, and abstention. |
+| 3 · Retrieval | Complete | Verified independent FAISS and BM25 retrieval on textbook questions and conflicting facts across two PDFs. |
+| 4 · Answers | Next | Use LangChain and Gemini with validated evidence IDs. Check citations, Python calculations, false premises, and abstention. |
 | 5 · FastAPI and uploads | Planned | Test upload, processing status, access isolation, and document selection. Confirm question-only requests still use the textbook after uploads. |
 | 6 · Browser interface | Planned | Upload and switch documents, inspect sources, and verify retries and stale response handling against the [frontend design](FRONTEND_ARCHITECTURE.md). |
 | 7 · Evaluation and delivery | Planned | Run the [PRD evaluation](PRD.md#release-requirements), document measured results and failures, verify setup, and prepare the private repository and demo video. |

@@ -1,6 +1,6 @@
 # NidusLab PDF chatbot
 
-The project will answer questions using evidence from a selected PDF. The default document for the NidusLab assignment is *Machine Learning Essentials*. The Python package supports local PDF ingestion. See the [roadmap](PROJECT_STATE.md#development-roadmap) for implementation status.
+The project will answer questions using evidence from a selected PDF. The default document for the NidusLab assignment is *Machine Learning Essentials*. The Python package supports local PDF ingestion and retrieval. See the [roadmap](PROJECT_STATE.md#development-roadmap) for implementation status.
 
 ## Local setup
 
@@ -57,6 +57,27 @@ evidence = enrich_pdf(path, ingest_pdf(path, enrich_formulas=True))
 ```
 
 For figure descriptions, install `.[vision]` alongside `.[ingestion]` and configure `GOOGLE_API_KEY` on the server or in the ignored `.env`. Pass `GeminiFigureDescriber(settings.google_api_key)` and `FigureCache(settings.data_dir / "figure-descriptions")` as `figure_provider` and `figure_cache`. With the figure provider enabled, Gemini receives each selected figure crop and caption. Completed descriptions are cached under the source PDF fingerprint. [Gemini image input documentation](https://ai.google.dev/gemini-api/docs/image-understanding)
+
+## Local retrieval
+
+Install the ingestion and retrieval extras in your project environment. Use the same index command for the textbook and other PDFs, with a distinct document ID for each PDF.
+
+```powershell
+& $py -m pip install -e ".[ingestion,retrieval,dev]"
+& $py -m app.retrieval index textbook 'data/Machine_Learning_Essentials.pdf'
+& $py -m app.retrieval search textbook "Does ridge or lasso set coefficients exactly to zero?"
+```
+
+Search returns ranked evidence with stable IDs and citation metadata. Use `--method dense` or `--method bm25` to inspect either ranking, or `--limit` to change how many chunks are returned. Indexes default to `data/indexes`. Run the index command again to regenerate an artifact. Its manifest records the PDF hash, model revision, page coverage and chunk counts by type.
+
+The first index build downloads Docling weights and the pinned local BGE embedding model. Add `--enrich-formulas` for the optional local formula model. To make diagram details searchable, install the vision extra and use `--describe-figures` with the server-side Gemini key. Captions are searchable with the default options.
+
+Run the end-to-end check with two synthetic PDFs once the model weights are available.
+
+```powershell
+$env:NIDUSLAB_VERIFY_RETRIEVAL = '1'
+& $py -m pytest -q tests/test_retrieval_integration.py
+```
 
 ## Optional Docling benchmark
 

@@ -115,7 +115,7 @@ def _elements(
         regions = []
         for prov in provenance:
             box = prov.bbox.to_top_left_origin(doc.pages[prov.page_no].size.height)
-            regions.append(Region(prov.page_no, (box.l, box.t, box.r, box.b)))
+            regions.append(Region(prov.page_no, (box.l, box.t, box.r, box.b), prov.charspan))
 
         kind = item.label.value
         if not regions:

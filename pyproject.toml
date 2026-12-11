@@ -12,6 +12,13 @@ dependencies = ["pydantic-settings"]
 dev = ["pytest"]
 ingestion = ["docling[rapidocr]==2.158.0", "PyMuPDF==2.2"]
 vision = ["google-genai==3.9.0"]
+retrieval = [
+    "faiss-cpu==1.16.1",
+    "langchain-core==1.9.4",
+    "numpy>=1.25,<3",
+    "rank-bm25==0.2.2",
+    "sentence-transformers==5.7.0",
+]
 benchmark = ["docling==2.158.0", "pypdf==7.3.1"]
 
 [tool.setuptools.packages.find]
