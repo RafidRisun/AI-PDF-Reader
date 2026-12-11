@@ -62,6 +62,19 @@ The shared ingestion entry point used Docling 2.158.0, PyMuPDF 2.2, and RapidOCR
 
 A separate excerpt check compared extracted items with rendered textbook pages. The raw page 13 formula retained the gradient update and its equation number, and the page 16 prose retained the checked coefficient and worked result. On page 18 the exact-zero row aligned with the ridge and lasso columns. The crop from the page 33 bounds contained both thresholds, all branch connectors, and all four outcomes. The page 47 grid still has six columns, and the kernel SVM row retained its scaling value. Table repair and enriched formula validation are Phase 2 work.
 
+## Phase 2 verification
+
+The shared structured-evidence path was tested against an excerpt of the assignment textbook using the Phase 1 dependencies. Physical page numbers below refer to the original textbook.
+
+| Content | Observed result |
+| --- | --- |
+| Tables on pages 13, 26, 35, and 40 | Recovered five data rows in each table. On page 40, the wrapped note remained with the tanh row. |
+| Tables on pages 18 and 47 | Preserved the page 18 comparison grid. Rebuilt the page 47 heading as “Scales to big data,” with five columns and eight data rows. Kernel SVM retained “slow” in the scaling column. |
+| Figure on page 33 | The Phase 2 crop retained both thresholds, the guarantor question, the branches, and all four outcomes. The user's live Gemini response matched the rendered tree. A second call returned the identical description with provider invocation disabled, confirming a cache hit. |
+| Formulas on pages 11, 13, 15, and 20 | Rebuilt Bayes’ fraction from native coordinates after CodeFormulaV2 truncated the word “hypothesis.” Selected the native gradient and linear equations and the enriched sigmoid with its negative exponent. Retained both source variants. |
+
+Synthetic tests verified a different ruled-table layout, rejection of unsupported table repairs, preservation of physical figure provenance, and rejection of invalid formula variants. [Phase 2 reproduction instructions](README.md#structured-pdf-evidence)
+
 ## Reproduce
 
 From a Python 3.12 environment, install the tested Docling and pypdf versions and run the benchmark script twice. Its report includes package version, elapsed time, candidate objects, linked captions, table cells, figure bounds, crop paths, and formula texts. Model weights download on first use.
