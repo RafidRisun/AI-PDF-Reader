@@ -154,6 +154,32 @@ def test_model_cannot_modify_the_cited_formula():
     assert answer_question("Price at 100 m² and 20 years?", index, model).answer == ABSTENTION
 
 
+@pytest.mark.parametrize(("kind", "evidence", "quote", "question", "inputs", "working", "result"), [
+    ("table", "| Measure | Calculation | Purpose |\n| --- | --- | --- |\n"
+     "| Precision | TP / (TP + FP) | How reliable are the alarms? |",
+     "| Precision | TP / (TP + FP) | How reliable are the alarms? |",
+     "Calculate precision for 36 true positives and 12 false positives.",
+     {"tp": "36", "fp": "12"}, "36 ÷ (36 + 12)", "0.75"),
+    ("formula", "new weights = old weights - learning rate × gradient. (2.3.1)",
+     "new weights = old weights - learning rate × gradient. (2.3.1)",
+     "What is the new weight when the old weight is 8, the learning rate is 0.25, and the gradient is 12?",
+     {"old_weights": "8", "learning_rate": "0.25", "gradient": "12"}, "8 − 0.25 × 12", "5"),
+])
+def test_calculates_from_structured_text(kind, evidence, quote, question, inputs, working, result):
+    index = SelectedIndex()
+    index.chunks[0].page_content = evidence
+    index.chunks[0].metadata["type"] = kind
+    model = RunnableLambda(lambda _: calculation(quote, **inputs))
+    response = answer_question(question, index, model)
+    assert f"Substitution: {working}" in response.answer
+    assert response.answer.endswith(f"Result: {result}")
+    assert [source.type for source in response.sources] == [kind, kind]
+
+    altered = quote.replace(" + ", " - ") if kind == "table" else quote.replace(" × ", " + ")
+    model = RunnableLambda(lambda _: calculation(altered, **inputs))
+    assert answer_question(question, index, model).answer == ABSTENTION
+
+
 def test_pdf_value_cannot_override_explicit_question_value():
     index = SelectedIndex()
     index.chunks[0].page_content = HOUSE_FORMULA + " The worked example uses area 100 m² and age 20 years."

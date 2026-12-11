@@ -1,6 +1,15 @@
 # NidusLab PDF chatbot
 
-The project will answer questions using evidence from a selected PDF. The default document for the NidusLab assignment is *Machine Learning Essentials*. The Python package supports local PDF ingestion and retrieval. See the [roadmap](PROJECT_STATE.md#development-roadmap) for implementation status.
+Ask questions about a PDF and get answers with citations to physical PDF pages. The browser opens with *Machine Learning Essentials* selected. Upload another PDF to process it locally and ask about it independently. See the [roadmap](PROJECT_STATE.md#development-roadmap) for implementation status.
+
+To try the assignment, start with [Local setup](#local-setup), then follow [Run the browser and API](#run-the-browser-and-api) using your copy of the textbook.
+
+## Design choices
+
+- **Tables.** Docling extracts the table grid. Local checks compare the grid with text and coordinates from the PDF before accepting a repair. A valid table becomes a Markdown chunk with its headers, rows, caption, and page together, so retrieval preserves which value belongs to which row and column.
+- **Figures.** The index makes captions and native text inside figures searchable. For a visual question that matches a retrieved figure, PyMuPDF renders one crop from the source PDF and sends it to Gemini with the evidence. Optional offline figure descriptions add searchable text and are cached by PDF and crop.
+- **Chunking and search.** Prose uses windows of up to 400 lexical tokens with 50 tokens of overlap. This keeps enough context for a definition or explanation while preserving wording near a chunk boundary. Tables, figures, formulas, and worked examples stay whole. BGE embeddings in FAISS match by meaning, and BM25 helps with exact terms such as figure labels and algorithm names.
+- **Calculations.** Gemini proposes a quoted formula and input values. Python checks those against the question and retrieved evidence, evaluates the expression, and shows the substitution and result. The answer retains a citation to the source formula or example.
 
 ## Local setup
 
@@ -97,7 +106,7 @@ response = answer_question("Does ridge or lasso set coefficients exactly to zero
 print(response.model_dump_json(indent=2))
 ```
 
-The chain returns an answer and sources with physical PDF pages. When the question requires arithmetic, Python validates the cited formula, values, and units, then renders the formula, substitution, and result. The evaluator supports plain arithmetic equations and prose models that state an intercept, named weights, and units. Inputs need a name when the unit is shared or the formula is unitless. Insufficient evidence or an unverified calculation yields an empty source list. Provider failures raise errors.
+The chain returns an answer and sources with physical PDF pages. The calculator supports complete arithmetic equations, formulas in a quoted Markdown table row with a calculation column, and prose models with an intercept, named weights, and units. Inputs need a name when the unit is shared or the formula is unitless. Insufficient evidence or an unverified calculation yields an empty source list. Provider failures raise errors.
 
 To reproduce the local house-price check, build the textbook index, then point the integration test at the same PDF. The test uses local retrieval and supplies a calculation proposal in place of Gemini.
 
@@ -107,9 +116,9 @@ $env:NIDUSLAB_TEXTBOOK_PDF = 'data/Machine_Learning_Essentials.pdf'
 & $py -m pytest -q tests/test_retrieval_integration.py -k house_price
 ```
 
-## Test the API in Swagger
+## Run the browser and API
 
-From the repository root, use the project virtual environment and configure `GOOGLE_API_KEY` in the local `.env`. Build the default index once if `data/indexes/index-textbook.zip` is missing. Replace the PDF path below with your local copy. If you set `DEFAULT_DOCUMENT_ID`, use that same ID in the index command.
+From the repository root, use the project virtual environment and configure `GOOGLE_API_KEY` in the local `.env`. Place your copy of the assignment textbook at `data/Machine_Learning_Essentials.pdf`. Build the index once on a fresh checkout. If you store the PDF elsewhere, use that path in the index command and set `DEFAULT_DOCUMENT_PDF` to the same file. If you set `DEFAULT_DOCUMENT_ID`, use that same ID in the index command.
 
 ```powershell
 $py = '.\.venv\Scripts\python.exe'
@@ -119,6 +128,12 @@ $py = '.\.venv\Scripts\python.exe'
 & $py -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
+Open the [PDF Reader](http://127.0.0.1:8000/). Pick a textbook example or upload a PDF, then wait until it is ready and send a question. Use Enter to send and Shift+Enter for a line break. Each reply shows its sources with physical page numbers. Use the document selector to switch between separate chats. The open tab keeps the uploads, transcripts, and drafts.
+
+Older textbook indexes may lack figure crop coordinates. Build the index with the current version and keep the corresponding source PDF at `DATA_DIR/Machine_Learning_Essentials.pdf` or configure `DEFAULT_DOCUMENT_PDF`. See [the test report](TEST_REPORT.md) for the evaluation rubric and measured coverage.
+
+### Test the API in Swagger
+
 1. Open [Swagger UI](http://127.0.0.1:8000/docs). Expand **POST /ask**, click **Try it out**, and execute with `{"question":"Does ridge or lasso set coefficients exactly to zero?"}`. Look for lasso and a citation to physical page 18.
 2. In **POST /documents**, click **Try it out**, select a small readable PDF in the `file` field, and execute. Copy the `document_id` from the HTTP 202 response.
 3. In **GET /documents/{document_id}**, paste that ID and execute until the response shows `ready`. Processing may take longer on the first run while local model weights load.
@@ -127,6 +142,12 @@ $py = '.\.venv\Scripts\python.exe'
 Use the same Swagger tab for the upload, status, and question requests. The browser sends the session cookie automatically. Opening Swagger in a private window and reusing the upload ID should return HTTP 404.
 
 Uploads are parsed and indexed locally. `POST /ask` sends retrieved excerpts to Gemini and can include one matching figure crop for a visual question. For textbook crops, keep the source PDF at `DATA_DIR/Machine_Learning_Essentials.pdf` or set `DEFAULT_DOCUMENT_PDF` to the PDF used to build the default index. Earlier indexes remain usable for text and any saved descriptions. Rebuild the textbook index or re-upload a PDF processed before this change to add figure crop coordinates. If Gemini returns a temporary error, `POST /ask` returns 503. The server log records the upstream HTTP code when Gemini supplies one.
+
+## Limitations
+
+- Complex layouts can leave table grids, formulas, or figure regions unresolved. OCR defaults to English. A figure answer can depend on a readable crop and on having the exact PDF used to build the index.
+- The calculator handles supported arithmetic expressions and checks their inputs. In the live textbook retry, the API still returned abstentions for two supported calculations, and a third calculation request returned HTTP 502. The initial run scored 13/20, and 17 of 20 distinct questions passed across that run and a targeted retry. Details and reproduction steps are in the [test report](TEST_REPORT.md).
+- Live answers depend on Gemini availability. Isolated Windows API test runs also encountered an intermittent native crash. The full local suite passed in a separate run.
 
 ## Optional Docling benchmark
 
@@ -142,4 +163,3 @@ $benchmarkPython = Join-Path $benchmarkEnv 'Scripts\python.exe'
 ```
 
 See the [benchmark report](DOCLING_BENCHMARK.md#reproduce) for the tested extraction settings and results.
-"# AI-PDF-Reader" 

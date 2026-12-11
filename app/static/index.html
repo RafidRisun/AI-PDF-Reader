@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5fb">
+  <title>NidusLab · PDF Reader</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#question">Skip to the question</a>
+  <header class="masthead">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">N</span> NidusLab <span class="brand-product">PDF Reader</span></div>
+    <a href="/docs">API docs <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <div class="workspace">
+    <aside class="library" aria-labelledby="library-title">
+      <h2 id="library-title">Documents</h2>
+      <label for="document">Selected PDF</label>
+      <select id="document">
+        <option value="">Machine Learning Essentials · Ready</option>
+      </select>
+      <div id="document-details" class="details" role="status">
+        <p id="document-status">Ready to ask</p>
+        <ul id="warnings" hidden></ul>
+      </div>
+      <button type="button" id="retry-processing" class="secondary" hidden>Retry processing</button>
+      <button type="button" id="retry-status" class="secondary" hidden>Check status again</button>
+
+      <form id="upload-form">
+        <label for="pdf">Add a PDF</label>
+        <input id="pdf" name="file" type="file" accept="application/pdf,.pdf" required>
+        <button id="upload-button" type="submit" class="secondary">Upload PDF <span aria-hidden="true">↑</span></button>
+        <p id="upload-status" class="feedback" role="status"></p>
+      </form>
+    </aside>
+
+    <main class="chat" aria-labelledby="chat-title">
+      <header class="chat-header">
+        <h1 id="chat-title">Document chat</h1>
+        <p id="chat-document">Machine Learning Essentials</p>
+      </header>
+      <div class="chat-scroll" id="chat-scroll">
+        <section id="welcome" class="welcome" aria-labelledby="welcome-title">
+          <span class="brand-mark" aria-hidden="true">N</span>
+          <h2 id="welcome-title">Ask your PDF</h2>
+          <p id="welcome-message">Ask about the selected document and see which PDF pages support the answer.</p>
+          <section id="examples" aria-labelledby="examples-title">
+            <h3 id="examples-title">Try a textbook question</h3>
+            <div class="example-grid">
+              <button class="example" type="button">Does ridge or lasso set coefficients exactly to zero?</button>
+              <button class="example" type="button">Which algorithms scale to big data in Table A.1.1?</button>
+              <button class="example" type="button">What does the loan decision tree predict for income above 40k and a debt ratio of 0.5?</button>
+              <button class="example" type="button">What house price does the fitted model predict for 100 square metres and an age of 20 years?</button>
+            </div>
+          </section>
+        </section>
+        <div id="transcript" aria-label="Conversation" hidden></div>
+      </div>
+
+      <form id="question-form" class="composer">
+        <p id="ask-status" class="feedback" role="status"></p>
+        <label class="sr-only" for="question">Your question</label>
+        <div class="composer-input">
+          <textarea id="question" rows="2" placeholder="Ask about this PDF…" aria-describedby="privacy"></textarea>
+          <button type="submit" id="ask-button">Send <span aria-hidden="true">↑</span></button>
+        </div>
+        <p id="privacy">Gemini may receive retrieved excerpts and one relevant figure crop.</p>
+      </form>
+    </main>
+  </div>
+
+  <template id="turn-template">
+    <li class="turn">
+      <div class="message message-user">
+        <p class="speaker">You</p>
+        <p class="message-text question-text"></p>
+      </div>
+      <div class="message message-assistant">
+        <p class="speaker">PDF Reader</p>
+        <p class="message-text reply-text"></p>
+        <details class="message-sources" open hidden>
+          <summary>Sources</summary>
+          <ul></ul>
+        </details>
+        <button type="button" class="secondary retry-answer" hidden>Retry question</button>
+      </div>
+    </li>
+  </template>
+</body>
+</html>

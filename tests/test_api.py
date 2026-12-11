@@ -22,6 +22,19 @@ from app.retrieval import build_index
 from test_retrieval import KeywordEmbeddings, element, evidence
 
 
+def test_browser_entry_point_serves_packaged_assets(tmp_path):
+    from app.main import create_app
+
+    with TestClient(create_app(Settings(_env_file=None, data_dir=tmp_path))) as client:
+        page = client.get("/")
+        assert page.status_code == 200
+        assert "/static/styles.css" in page.text
+        assert "/static/app.js" in page.text
+        assert client.get("/static/styles.css").headers["content-type"].startswith("text/css")
+        assert client.get("/static/app.js").status_code == 200
+        assert "/" not in client.get("/openapi.json").json()["paths"]
+
+
 def test_upload_access_and_answer_contract(tmp_path, monkeypatch):
     from app import main
     from app.documents import jobs

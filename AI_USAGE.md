@@ -1,13 +1,18 @@
 # AI usage
 
-## Contributions through the start of Phase 2
+## How I used AI
 
-- **Planning.** Codex helped draft the product requirements and backend and frontend designs, then recorded the project structure, contributor instructions, roadmap, and Phase 0 checklist.
-- **Extraction benchmark.** Codex helped run the Docling baseline and formula-enrichment comparison on *Machine Learning Essentials*, inspect the extracted tables, figure crops, and formulas, and document reproducible commands and observed errors. The benchmark report contains the measured results. [Docling benchmark](DOCLING_BENCHMARK.md)
-- **Phase 0.** Codex used PowerShell, Git, Python, pip, and pytest to initialize the local repository, set up package metadata and a development lock, implement and test settings, and document the setup. [Phase 0 checklist](docs/superpowers/plans/2026-12-11-phase-0.md)
-- **Phase 1.** Codex implemented the shared local Docling and RapidOCR pipeline, added coverage checks and synthetic PDF tests, and compared extracted evidence with rendered textbook and synthetic pages. A review caught that a linked caption could incorrectly mark a different physical page as readable. A regression test verifies that the caption counts on its own page. [Phase 1 checklist](docs/superpowers/plans/2026-12-11-phase-1.md)
-- **Phase 2.** Codex implemented table repair with geometry checks, formula selection and fallback, and a document-scoped cache for figure descriptions. It compared local outputs with rendered textbook excerpts. A review caught that an early header repair could hide a conflicting body value, which a regression test now rejects. [Phase 2 checklist](docs/superpowers/plans/2026-12-11-phase-2.md)
+I used OpenAI Codex to help plan the chatbot, break the assignment into phases, and draft the product requirements and architecture. I studied the problem and suggested using LangChain. It became the framework for representing document chunks and orchestrating the answer chain.
 
-## To complete for assignment delivery
+I prepared the Markdown files that gave Codex the context for each phase, including the requirements, architecture, project state, and contributor instructions. I worked through the phases in order, directed Codex to write the code, and maintained GitHub branches for the different phases. [Contributor instructions](AGENTS.md) · [Project roadmap](PROJECT_STATE.md#development-roadmap)
 
-The project author can add an AI suggestion they rejected and why, plus an AI mistake they observed and how they caught it. See the [delivery requirements](PRD.md#delivery).
+## Implementation and testing
+
+Codex wrote most of the application code and automated tests. That included PDF ingestion and OCR, structured evidence extraction, indexing and retrieval, answer generation and citations, the Python calculator, the FastAPI routes, and the browser interface. Codex also helped benchmark Docling, prepare the 20-question rubric, and document the evaluation. [Docling benchmark](DOCLING_BENCHMARK.md) · [Test report](TEST_REPORT.md)
+
+I created the Gemini API key and integrated the project with Gemini. I tested the API through Swagger UI and evaluated the browser interface. I also ran the live textbook evaluation and a targeted retry, which Codex helped grade and record. The initial run scored 13/20. On retry, all four out-of-scope cases correctly abstained, while the three calculation failures repeated. [Live evaluation](TEST_REPORT.md#live-run-results) · [Targeted retry](TEST_REPORT.md#targeted-live-retry)
+
+## Rejected approach and corrected mistake
+
+- **Rejected approach.** An early Codex implementation accepted a table header repair even when the body values conflicted. We dropped that approach because it could silently change the evidence used in an answer. The repair now checks the body values, and a regression test covers conflicting values. [Phase 2 checklist](docs/superpowers/plans/2026-12-11-phase-2.md)
+- **Corrected mistake.** Codex's first ingestion coverage check could count a linked caption on the figure's page even when the caption appeared on another page. Reviewing a cross-page case exposed the mistake. A regression test now verifies that the caption counts as readable text on its own physical page. [Phase 1 checklist](docs/superpowers/plans/2026-12-11-phase-1.md)
