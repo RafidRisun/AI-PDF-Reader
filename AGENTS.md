@@ -35,14 +35,22 @@ before assuming a component or command exists.
 
 ## Verify the change
 
-- Start with the smallest check that exercises the changed behavior. For a bug
-  fix, reproduce the failure and verify the same case after the change.
+- In every phase, default to one focused check of the changed behavior. Reuse
+  existing tests and fixtures. For a bug fix, reproduce the failure and verify
+  the same case after the change. For prose-only edits, review the diff.
+- Run the full suite before release or when a cross-component change needs
+  coverage the focused check cannot provide. Run benchmarks, model-loading
+  checks, and live provider calls only when the change or a phase exit check
+  needs that evidence. Prefer local fixtures and simulated provider responses
+  for routine development. Carry forward prior results for unchanged behavior.
 - For extraction changes, compare the affected content with the rendered PDF.
-  Check cell alignment, diagram details, or formula meaning alongside counts.
-  Use the [benchmark commands](DOCLING_BENCHMARK.md#reproduce) for wider checks.
-- For API changes, check a supported question, an unsupported question, invalid
-  input, and a provider failure. For UI changes, check the affected interaction
-  against the API contract.
+  Check the affected cells, diagram details, or formula meaning on a representative
+  page. Use the [benchmark commands](DOCLING_BENCHMARK.md#reproduce) when broader
+  extraction coverage is needed.
+- For API changes, check the affected contract cases. If the change touches the
+  shared answer or error path, cover supported, unsupported, invalid input, and
+  provider failure in one focused run. For UI changes, check the affected
+  interaction against the API contract.
 - For upload or routing changes, test two PDFs with conflicting facts and verify
   the original question-only request still uses the textbook after uploads.
 - Report what changed, the checks run, their results, and any unverified behavior.

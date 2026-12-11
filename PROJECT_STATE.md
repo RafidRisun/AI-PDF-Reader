@@ -17,12 +17,13 @@ The [PRD](PRD.md) covers both the NidusLab textbook evaluation and uploads of ot
 - The user ran the live Gemini check for Figure 7.1.1 on physical page 33. The description matched the thresholds and all four outcomes. The second call returned the same description with provider invocation disabled. [Phase 2 verification](DOCLING_BENCHMARK.md#phase-2-verification)
 - The Phase 3 suite passed 51 tests on Windows with Python 3.12.14, including the opt-in retrieval check with Docling and local BGE embeddings. FAISS, BM25, and hybrid search each selected the correct fact and physical page in two PDFs with conflicting deadlines. Two earlier opt-in ingestion checks were skipped. `pip check` reported no broken requirements. [Phase 3 checklist](docs/superpowers/plans/2026-12-11-phase-3.md)
 - The textbook index covered all 48 physical pages with 162 chunks. Hybrid search retrieved the expected evidence first for four reference questions. A separate training-cost question about kernel SVM left the appendix table outside the top five. [Textbook retrieval results](docs/superpowers/plans/2026-12-11-phase-3.md#textbook-retrieval-results)
+- The Phase 4 local calculation check retrieved the worked example on physical PDF page 16. Python predicted 220 thousand dollars for a 100 m² house aged 20 years, matching the rendered page. The full suite passed 80 tests with 4 opt-in checks skipped. [Calculation verification](docs/superpowers/plans/2026-12-11-phase-4.md#calculation-verification)
 
 ## Current handoff
 
-**Phase 3 is complete. Phase 4 is next.** Use the [local retrieval instructions](README.md#local-retrieval) to regenerate the textbook index or build one for any other PDF. The retrieval loader accepts the expected PDF fingerprint so callers can check it when opening the selected index. The parser defaults to English OCR. OCR accuracy beyond the checked synthetic page still needs evaluation.
+**Phase 4 is in progress.** Use the [local retrieval instructions](README.md#local-retrieval) to regenerate the textbook index or build one for any other PDF. The retrieval loader accepts the expected PDF fingerprint so callers can check it when opening the selected index. The parser defaults to English OCR. OCR accuracy beyond the checked synthetic page still needs evaluation.
 
-Phase 4 starts with the [online answering design](ARCHITECTURE.md#online-answering). Pass the retrieved evidence and stable IDs to the answer chain, validate citations, and check calculations and abstention.
+The [answer chain](README.md#local-answering) takes one loaded index. Offline checks cover the structured Gemini request, citation validation, an evidence-backed correction, abstention, provider failures, and bounded Python calculations with source-checked operands and units. Live generation with Gemini remains open in the [Phase 4 checklist](docs/superpowers/plans/2026-12-11-phase-4.md).
 
 ## Development roadmap
 
@@ -32,9 +33,9 @@ Phase 4 starts with the [online answering design](ARCHITECTURE.md#online-answeri
 | 1 · Shared PDF ingestion | Complete | Parsed the textbook and a differently formatted PDF through the same entry point. Verified physical page metadata, unnumbered content, OCR, and blank-page coverage. |
 | 2 · Structured content | Complete | Verified local table repairs and formula meaning on the benchmark excerpts. Confirmed a correct live Gemini description and a cache hit on physical page 33. |
 | 3 · Retrieval | Complete | Verified independent FAISS and BM25 retrieval on textbook questions and conflicting facts across two PDFs. |
-| 4 · Answers | Next | Use LangChain and Gemini with validated evidence IDs. Check citations, Python calculations, false premises, and abstention. |
+| 4 · Answers | In progress | Use LangChain and Gemini with validated evidence IDs. Check citations, Python calculations, false premises, and abstention. |
 | 5 · FastAPI and uploads | Planned | Test upload, processing status, access isolation, and document selection. Confirm question-only requests still use the textbook after uploads. |
 | 6 · Browser interface | Planned | Upload and switch documents, inspect sources, and verify retries and stale response handling against the [frontend design](FRONTEND_ARCHITECTURE.md). |
 | 7 · Evaluation and delivery | Planned | Run the [PRD evaluation](PRD.md#release-requirements), document measured results and failures, verify setup, and prepare the private repository and demo video. |
 
-Run relevant checks throughout development. At each handoff, record completed checks, unresolved issues, and the next task here. Keep the detailed checklist in the phase plan.
+Use the [focused verification rules](AGENTS.md#verify-the-change) in every phase. At each handoff, record completed checks, unresolved issues, and the next task here. Keep the detailed checklist in the phase plan.
