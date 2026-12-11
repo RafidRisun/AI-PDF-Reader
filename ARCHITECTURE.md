@@ -1,19 +1,18 @@
 # Backend architecture
 
-Use Python and FastAPI for the assignment API, LangChain for retrieval and generation, Docling and PyMuPDF for automated parsing and rendering, and Gemini Flash-Lite for figure descriptions and answers. Sentence Transformers embeddings, FAISS, and BM25 run locally. Verify the chosen model and available quota against the configured Gemini project during integration.
+Use Python and FastAPI for the assignment API, LangChain for retrieval and generation, Docling and PyMuPDF for automated parsing and rendering, and Gemini Flash-Lite for answers. Sentence Transformers embeddings, FAISS, and BM25 run locally. Verify the chosen model and available quota against the configured Gemini project during integration.
 
 ~~~mermaid
 flowchart LR
     PDF[Default textbook or uploaded PDF] --> Parse[Docling layout and structure]
-    Parse --> Crops[PyMuPDF figure crops]
-    Crops --> Vision[Gemini figure descriptions]
     Parse --> Chunks[LangChain documents]
-    Vision --> Chunks
     Chunks --> Index[Per-document FAISS and BM25]
     Ask[FastAPI POST /ask] --> Select[Resolve authorized document]
     Select --> Retrieve[LangChain retrieval]
     Index --> Retrieve
     Retrieve --> Answer[Gemini with retrieved evidence]
+    Retrieve -->|Visual question and matching figure| Crop[One PyMuPDF figure crop]
+    Crop --> Answer
     Answer --> Check[Citation validation and Python calculation]
     Check --> Response[Answer and sources]
 ~~~
@@ -64,7 +63,7 @@ Pre-index the assignment textbook under a configured default ID. Process uploads
 - Store document metadata, chunks, caches, and indexes under the authorized document ID. Publish the completed index atomically. Mark the document failed if there is no usable evidence. Discard incomplete artifacts on failure.
 - `POST /ask` accepts an optional `document_id`. Only omission selects the default textbook. Reject malformed IDs, return 404 for unknown or inaccessible uploads, and return 409 for documents still processing or failed. Never silently redirect an explicit selection.
 
-The local API uses one Uvicorn worker and one background ingestion thread. An HTTP-only session cookie authorizes uploads, and SQLite stores the owner token hash, PDF fingerprint, and processing status under `DATA_DIR/documents`. Each upload has its own folder for the source PDF, figure cache, and index. A restart preserves ready uploads and marks interrupted jobs failed. Before asking an upload, the index loader compares its manifest with the stored PDF fingerprint. The default is pre-indexed under `DATA_DIR/indexes` using `DEFAULT_DOCUMENT_ID`, which defaults to `textbook`.
+The local API uses one Uvicorn worker and one background ingestion thread. An HTTP-only session cookie authorizes uploads, and SQLite stores the owner token hash, PDF fingerprint, and processing status under `DATA_DIR/documents`. Each upload has its own folder for the source PDF and index. A restart preserves ready uploads and marks interrupted jobs failed. Before asking an upload, the index loader compares its manifest with the stored PDF fingerprint. The default is pre-indexed under `DATA_DIR/indexes` using `DEFAULT_DOCUMENT_ID`, which defaults to `textbook`.
 
 Uploads are limited to 20 MiB by default. Set `MAX_UPLOAD_BYTES` to change the file size limit. Invalid, unreadable, or encrypted PDFs return 422, and oversized requests return 413. Status warnings include a code and the physical PDF page when available.
 
@@ -77,7 +76,7 @@ Phase 2 adds `enrich_pdf(path, extraction)` with a fingerprint check. Coordinate
 1. Validate and hash the PDF. Parse all pages with table structure enabled. Attempt OCR on pages with insufficient native text and record any coverage gaps. Preserve available section hierarchy, captions, 1-based physical PDF pages, and element bounds.
 2. Inventory numbered captions when available. Match detections using Docling links and nearby coordinates. Retain useful unnumbered tables and figures using layout evidence. Report ambiguous matches and duplicates.
 3. Preserve tables as rows and columns and serialize them as Markdown for retrieval. Validate headers, multiline cells, and column alignment. Use targeted structured vision extraction for unresolved regions and record remaining ambiguities.
-4. Render detected figure regions with PyMuPDF as needed. Ask Gemini for descriptions that preserve labels, units, visual relationships, and branching logic. Cache by document and crop hash, model, and prompt version.
+4. Index figure captions and native text inside the detected regions. Store single-region figure bounds with their evidence. Upload processing makes zero Gemini requests. Offline index preparation can request and cache figure descriptions with `--describe-figures`.
 5. Preserve formula blocks with variable definitions and units. Group worked examples with their inline expressions. Compare detected display math against benchmark samples before choosing a fallback.
 6. Create LangChain Document objects with stable IDs and source metadata. Start at roughly 400 lexical tokens and 50 tokens of overlap for prose within a section and physical page. Use the source character spans when Docling divides one text element across pages. Keep structured items and worked examples whole, including their page lists. The pinned BGE model averages the embeddings of overlapping model-sized windows when one evidence item exceeds its input budget.
 7. Save each document's normalized vectors, chunks, and manifest together in an atomically replaced archive. The loader validates the document identity and embedding model, materializes an exact cosine-similarity FAISS index from the vectors, and builds BM25 from the same chunks. The manifest records the installed extractor versions and page and chunk coverage.
@@ -87,7 +86,7 @@ The [Docling benchmark](DOCLING_BENCHMARK.md) supports using linked numbered cap
 ## Online answering
 
 1. Trim and validate the question. Resolve the authorized document before searching its FAISS and BM25 indexes. Combine the rankings with reciprocal rank fusion.
-2. Send selected evidence and stable IDs to Gemini via LangChain. Treat PDF content as untrusted data. Request structured output containing answerability, answer text, source IDs, and any proposed calculation. Validate cited IDs against the retrieved evidence from that document.
+2. Send selected evidence and stable IDs to Gemini via LangChain. For visual questions that match a retrieved figure, render at most one bounded crop from the selected PDF and attach it to the same request. Verify the source PDF fingerprint before rendering. Treat all PDF content as untrusted data. Request structured output containing answerability, answer text, source IDs, and any proposed calculation. Validate cited IDs against the retrieved evidence from that document.
 3. Request a verbatim formula passage and source-backed input quantities. Derive the expression in Python from a complete arithmetic equation or a prose model with an intercept and named weights. Verify each value and unit against the question or cited evidence. Evaluate the expression with bounded Decimal arithmetic and show the formula, substitution, and result.
 4. Abstain with empty sources when evidence is insufficient. Report dependency errors separately from abstentions.
 
@@ -115,4 +114,4 @@ Allowed types are text, table, figure, and formula. Use an empty label for text,
 
 ## Runtime
 
-Read GOOGLE_API_KEY from the server environment or an ignored local .env. Put a placeholder in .env.example. Throttle ingestion against project quota and retry transient failures with bounded backoff. Reuse cached figure descriptions on repeated runs. Keep the raw PDF and generated data local by default and document index regeneration for reviewers.
+Read GOOGLE_API_KEY from the server environment or an ignored local .env. Put a placeholder in .env.example. Make one Gemini generation attempt per answer and report temporary provider failures as HTTP 503. Reuse cached descriptions when running optional offline figure enrichment. Keep the raw PDF and generated data local by default and document index regeneration for reviewers.

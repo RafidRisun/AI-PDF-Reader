@@ -130,3 +130,97 @@ def test_upload_access_and_answer_contract(tmp_path, monkeypatch):
 
     with TestClient(main.create_app(settings), cookies=session) as restarted:
         assert restarted.get(f"/documents/{ids[0]}").json()["status"] == "ready"
+
+
+def test_local_upload_and_on_demand_figure_request(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from app import main
+    from app.documents import jobs
+
+    genai = pytest.importorskip("google.genai")
+    errors, types = genai.errors, genai.types
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((20, 25), "The deadline is 17 days.")
+        page = pdf.new_page()
+        page.draw_rect((30, 30, 150, 80), fill=(1, 0, 0))
+        page.insert_text((40, 55), "Reject")
+        payload = pdf.tobytes()
+
+    extraction = evidence(
+        element("The deadline is 17 days."),
+        element(kind="figure", page=2, label="Figure 4.2", caption="Loan decision tree"),
+    )
+    monkeypatch.setattr(jobs, "ingest_pdf", lambda path: replace(extraction, sha256=sha256(payload).hexdigest()))
+    monkeypatch.setattr(main, "SentenceTransformerEmbeddings", KeywordEmbeddings)
+    calls = []
+    clients = []
+
+    def generate_content(*, model, contents, config):
+        calls.append(contents)
+        if isinstance(contents, str):
+            request = json.loads(contents)
+            if request["question"] == "Is Gemini available?":
+                raise errors.ServerError(503, {"error": {"message": "synthetic upstream failure"}}, None)
+            if "caption" in request["question"]:
+                evidence_id = next(row["id"] for row in request["evidence"] if row["sources"][0]["type"] == "figure")
+                answer = "Loan decision tree"
+            else:
+                evidence_id = next(row["id"] for row in request["evidence"] if row["sources"][0]["type"] == "text")
+                answer = "The deadline is 17 days."
+        else:
+            text, image = contents
+            request = json.loads(text)
+            evidence_id = request["figure_image_evidence_id"]
+            row = next(row for row in request["evidence"] if row["id"] == evidence_id)
+            assert row["sources"][0]["page"] == 2
+            assert "Reject" in row["content"]
+            assert image.inline_data.mime_type == "image/png"
+            crop = pymupdf.Pixmap(image.inline_data.data)
+            assert crop.width == crop.height == 200
+            assert crop.pixel(70, 70)[:3] == (255, 0, 0)
+            answer = "Reject."
+        return SimpleNamespace(
+            candidates=[SimpleNamespace(finish_reason=types.FinishReason.STOP)],
+            text=json.dumps({"status": "answered", "answer": answer, "source_ids": [evidence_id]}),
+        )
+
+    def connect(**kwargs):
+        clients.append(kwargs["http_options"].retry_options.attempts)
+        return SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+
+    monkeypatch.setattr(genai, "Client", connect)
+    settings = Settings(_env_file=None, data_dir=tmp_path, google_api_key=SecretStr("test-key"))
+    with TestClient(main.create_app(settings)) as client:
+        uploaded = client.post("/documents", files={"file": ("loan.pdf", payload)})
+        assert uploaded.status_code == 202
+        document_id = uploaded.json()["document_id"]
+        until = monotonic() + 5
+        while monotonic() < until:
+            status = client.get(f"/documents/{document_id}").json()
+            if status["status"] != "processing":
+                break
+            sleep(0.02)
+        assert status["status"] == "ready"
+        assert clients == calls == []
+
+        response = client.post("/ask", json={"document_id": document_id, "question": "What is the deadline?"})
+        assert response.json()["answer"] == "The deadline is 17 days."
+        assert len(calls) == 1 and isinstance(calls[0], str)
+        response = client.post(
+            "/ask", json={"document_id": document_id, "question": "What is the caption of Figure 4.2?"},
+        )
+        assert response.json()["answer"] == "Loan decision tree"
+        assert len(calls) == 2 and isinstance(calls[1], str)
+        response = client.post(
+            "/ask", json={"document_id": document_id, "question": "Which outcome does the branch in Figure 4.2 show?"},
+        )
+        assert response.json() == {
+            "answer": "Reject.", "sources": [{"section": "Rules", "page": 2, "type": "figure", "label": "Figure 4.2"}],
+        }
+        assert len(calls) == 3 and clients == [1]
+        response = client.post("/ask", json={"document_id": document_id, "question": "Is Gemini available?"})
+        assert response.status_code == 503
+        assert response.json() == {"detail": "Gemini is temporarily unavailable."}
+        assert len(calls) == 4

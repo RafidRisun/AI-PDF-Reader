@@ -4,6 +4,7 @@ from hashlib import sha256
 from math import isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from threading import Lock
 from typing import Protocol, TYPE_CHECKING
 
 from pydantic import SecretStr
@@ -12,6 +13,8 @@ from .models import Region
 
 if TYPE_CHECKING:
     import pymupdf
+
+PDF_RENDER_LOCK = Lock()
 
 
 class FigureDescriptionError(RuntimeError):
@@ -25,7 +28,7 @@ class FigureDescriber(Protocol):
     def describe(self, png: bytes, caption: str | None) -> str: ...
 
 
-def crop_figure(pdf: "pymupdf.Document", region: Region) -> bytes:
+def figure_clip(pdf: "pymupdf.Document", region: Region) -> tuple["pymupdf.Page", "pymupdf.Rect"]:
     import pymupdf
 
     if not 1 <= region.page <= pdf.page_count or not all(isfinite(value) for value in region.bounds):
@@ -34,7 +37,17 @@ def crop_figure(pdf: "pymupdf.Document", region: Region) -> bytes:
     clip = pymupdf.Rect(region.bounds) & page.rect
     if clip.is_empty:
         raise FigureDescriptionError("Figure bounds are outside the physical page.")
-    return page.get_pixmap(clip=clip, dpi=144, alpha=False).tobytes("png")
+    return page, clip
+
+
+def crop_figure(pdf: "pymupdf.Document", region: Region, *, max_dimension: int | None = None) -> bytes:
+    import pymupdf
+
+    page, clip = figure_clip(pdf, region)
+    if max_dimension is None:
+        return page.get_pixmap(clip=clip, dpi=144, alpha=False).tobytes("png")
+    scale = min(2, max_dimension / max(clip.width, clip.height))
+    return page.get_pixmap(clip=clip, matrix=pymupdf.Matrix(scale, scale), alpha=False).tobytes("png")
 
 
 class FigureCache:

@@ -70,7 +70,7 @@ Install the ingestion and retrieval extras in your project environment. Use the 
 
 Search returns ranked evidence with stable IDs and citation metadata. Use `--method dense` or `--method bm25` to inspect either ranking, or `--limit` to change how many chunks are returned. Indexes default to `data/indexes`. Run the index command again to regenerate an artifact. Its manifest records the PDF hash, model revision, page coverage and chunk counts by type.
 
-The first index build downloads Docling weights and the pinned local BGE embedding model. Add `--enrich-formulas` for the optional local formula model. To make diagram details searchable, install the vision extra and use `--describe-figures` with the server-side Gemini key. Captions are searchable with the default options.
+The first index build downloads Docling weights and the pinned local BGE embedding model. Add `--enrich-formulas` for the optional local formula model. Captions and native text inside figure regions are searchable by default. For optional offline figure descriptions, install the vision extra and use `--describe-figures` with the server-side Gemini key.
 
 Run the end-to-end check with two synthetic PDFs once the model weights are available.
 
@@ -124,7 +124,9 @@ $py = '.\.venv\Scripts\python.exe'
 3. In **GET /documents/{document_id}**, paste that ID and execute until the response shows `ready`. Processing may take longer on the first run while local model weights load.
 4. In **POST /ask**, send a question about the upload and include its ID, for example `{"question":"What is the payment deadline?","document_id":"<copied ID>"}`. Check the answer and physical citation page against that PDF. Run the question from step 1 again with the ID omitted to confirm the textbook still works.
 
-Use the same Swagger tab for the upload, status, and question requests. The browser sends the session cookie automatically. Opening Swagger in a private window and reusing the upload ID should return HTTP 404. Uploaded figure crops and captions, along with evidence excerpts for answers, may be sent to Gemini.
+Use the same Swagger tab for the upload, status, and question requests. The browser sends the session cookie automatically. Opening Swagger in a private window and reusing the upload ID should return HTTP 404.
+
+Uploads are parsed and indexed locally. `POST /ask` sends retrieved excerpts to Gemini and can include one matching figure crop for a visual question. For textbook crops, keep the source PDF at `DATA_DIR/Machine_Learning_Essentials.pdf` or set `DEFAULT_DOCUMENT_PDF` to the PDF used to build the default index. Earlier indexes remain usable for text and any saved descriptions. Rebuild the textbook index or re-upload a PDF processed before this change to add figure crop coordinates. If Gemini returns a temporary error, `POST /ask` returns 503. The server log records the upstream HTTP code when Gemini supplies one.
 
 ## Optional Docling benchmark
 

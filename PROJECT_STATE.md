@@ -19,6 +19,7 @@ The [PRD](PRD.md) covers both the NidusLab textbook evaluation and uploads of ot
 - The textbook index covered all 48 physical pages with 162 chunks. Hybrid search retrieved the expected evidence first for four reference questions. A separate training-cost question about kernel SVM left the appendix table outside the top five. [Textbook retrieval results](docs/superpowers/plans/2026-12-11-phase-3.md#textbook-retrieval-results)
 - The Phase 4 local calculation check retrieved the worked example on physical PDF page 16. Python predicted 220 thousand dollars for a 100 m² house aged 20 years, matching the rendered page. The full suite passed 80 tests with 4 opt-in checks skipped. [Calculation verification](docs/superpowers/plans/2026-12-11-phase-4.md#calculation-verification)
 - The Phase 5 focused API check passed. Two synthetic PDFs with conflicting deadlines produced distinct answers and physical pages. A second session received 404 for private uploads, and a question-only request still used the default index. The check used real upload validation and local indexes with simulated extraction, embeddings, and Gemini. [Phase 5 checklist](docs/superpowers/plans/2026-12-11-phase-5.md)
+- The focused API file passed both scenarios after moving figure rendering to question time. A synthetic upload made zero Gemini calls. A text answer sent no crop, a figure answer sent one crop and cited its physical page, and a simulated Gemini 503 surfaced as an API 503.
 
 ## Current handoff
 

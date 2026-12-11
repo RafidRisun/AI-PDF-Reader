@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     google_api_key: SecretStr | None = None
     data_dir: Path = Path("data")
     default_document_id: DocumentId = "textbook"
+    default_document_pdf: Path | None = None
     max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
 
     @field_validator("google_api_key", mode="before")

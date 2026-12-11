@@ -1,10 +1,14 @@
 import json
+import logging
+from base64 import b64decode
 
 from langchain_core.prompt_values import PromptValue
 from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import SecretStr
 
 from .answer import AnswerDraft, AnswerProviderError, AnswerUnavailableError
+
+logger = logging.getLogger(__name__)
 
 
 def gemini_generator(
@@ -21,16 +25,22 @@ def gemini_generator(
         vertexai=False,
         http_options=types.HttpOptions(
             timeout=30_000,
-            retry_options=types.HttpRetryOptions(attempts=3, http_status_codes=transient_codes),
+            retry_options=types.HttpRetryOptions(attempts=1),
         ),
     )
 
     def generate(prompt: PromptValue) -> object:
         system, user = prompt.to_messages()
+        contents = user.content
+        if isinstance(contents, list):
+            text, image = contents
+            contents = [text["text"], types.Part.from_bytes(
+                data=b64decode(image["base64"]), mime_type=image["mime_type"],
+            )]
         try:
             response = client.models.generate_content(
                 model=model,
-                contents=user.content,
+                contents=contents,
                 config=types.GenerateContentConfig(
                     system_instruction=system.content,
                     response_mime_type="application/json",
@@ -41,6 +51,7 @@ def gemini_generator(
             )
         except errors.APIError as error:
             if error.code in transient_codes:
+                logger.warning("Gemini answer request failed with upstream HTTP %s", error.code)
                 raise AnswerUnavailableError("Gemini is temporarily unavailable.") from None
             raise AnswerProviderError("Gemini rejected the answer request.") from None
         except (httpx2.TransportError, TimeoutError):

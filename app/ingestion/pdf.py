@@ -6,6 +6,7 @@ from itertools import groupby
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .figures import PDF_RENDER_LOCK
 from .models import Element, IngestionIssue, IngestionResult, PageCoverage, Region
 
 if TYPE_CHECKING:
@@ -31,6 +32,11 @@ class PdfExtractionError(RuntimeError):
 
 
 def _native_text_counts(payload: bytes) -> list[int]:
+    with PDF_RENDER_LOCK:
+        return _read_native_text_counts(payload)
+
+
+def _read_native_text_counts(payload: bytes) -> list[int]:
     try:
         import pymupdf
     except ImportError as error:

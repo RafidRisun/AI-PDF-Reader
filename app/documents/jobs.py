@@ -14,7 +14,6 @@ from pypdf.errors import PdfReadError
 
 from app.config import DocumentId, Settings
 from app.ingestion import PdfInputError, enrich_pdf, ingest_pdf
-from app.ingestion.figures import FigureCache, GeminiFigureDescriber
 from app.retrieval import build_index
 from app.retrieval.embeddings import RetrievalEmbeddings
 
@@ -119,10 +118,7 @@ class DocumentStore:
         folder = self.root / record.document_id
         path = folder / "input.pdf"
         try:
-            key = self.settings.google_api_key
-            provider = GeminiFigureDescriber(key) if key is not None else None
-            cache = FigureCache(folder / "figure-descriptions") if provider is not None else None
-            evidence = enrich_pdf(path, ingest_pdf(path), figure_provider=provider, figure_cache=cache)
+            evidence = enrich_pdf(path, ingest_pdf(path))
             build_index(folder, record.document_id, evidence, embeddings)
             warnings = [ExtractionWarning(code=issue.code, page=issue.page) for issue in evidence.issues]
             self._save(record.model_copy(update={"status": "ready", "warnings": warnings}))

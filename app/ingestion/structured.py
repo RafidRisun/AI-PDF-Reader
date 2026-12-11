@@ -2,7 +2,7 @@ from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 
-from .figures import FigureCache, FigureDescriber, crop_figure
+from .figures import PDF_RENDER_LOCK, FigureCache, FigureDescriber, crop_figure, figure_clip
 from .formulas import validate_formula
 from .models import FormulaEvidence, IngestionIssue, IngestionResult, TableEvidence
 from .pdf import PdfInputError
@@ -31,7 +31,7 @@ def enrich_pdf(
     enrichment_issues = {"table_unresolved", "formula_unresolved", "figure_region_ambiguous", "figure_description_failed"}
     issues = [issue for issue in extraction.issues if issue.code not in enrichment_issues]
     elements = []
-    with pymupdf.open(stream=payload, filetype="pdf") as pdf:
+    with PDF_RENDER_LOCK, pymupdf.open(stream=payload, filetype="pdf") as pdf:
         for item in extraction.elements:
             page = item.regions[0].page if item.regions else None
             if item.kind == "table":
@@ -50,16 +50,24 @@ def enrich_pdf(
                 if formula.status == "unresolved":
                     issues.append(IngestionIssue("formula_unresolved", page, item.label))
                 item = replace(item, formula=formula)
-            elif item.kind == "figure" and figure_provider is not None and figure_cache is not None:
-                if len(item.regions) != 1:
+            elif item.kind == "figure":
+                try:
+                    if len(item.regions) != 1:
+                        raise ValueError("Expected one figure region.")
+                    region = item.regions[0]
+                    figure_page, clip = figure_clip(pdf, region)
+                    native_text = figure_page.get_text(clip=clip * figure_page.derotation_matrix).strip()
+                    item = replace(item, figure_text=native_text)
+                except (RuntimeError, ValueError):
                     issues.append(IngestionIssue("figure_region_ambiguous", page, item.label))
                 else:
-                    try:
-                        png = crop_figure(pdf, item.regions[0])
-                        description = figure_cache.describe(extraction.sha256, png, item.caption, figure_provider)
-                        item = replace(item, figure_description=description)
-                    except (OSError, RuntimeError):
-                        issues.append(IngestionIssue("figure_description_failed", page, item.label))
+                    if figure_provider is not None and figure_cache is not None:
+                        try:
+                            png = crop_figure(pdf, region)
+                            description = figure_cache.describe(extraction.sha256, png, item.caption, figure_provider)
+                            item = replace(item, figure_description=description)
+                        except (OSError, RuntimeError):
+                            issues.append(IngestionIssue("figure_description_failed", page, item.label))
             elements.append(item)
 
     return replace(extraction, elements=tuple(elements), issues=tuple(issues))

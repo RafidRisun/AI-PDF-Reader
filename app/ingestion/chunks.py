@@ -29,7 +29,9 @@ def _structured_text(item: Element) -> str:
     if item.kind == "table":
         body = item.table.markdown if item.table and item.table.status != "unresolved" else None
     elif item.kind == "figure":
-        body = item.figure_description
+        body = "\n\n".join(part for part in (item.figure_text, item.figure_description) if part)
+        if not (item.caption or body) and item.figure_text is not None:
+            return item.label or f"Figure on page {item.regions[0].page}"
     else:
         if item.formula and item.formula.status != "unresolved":
             return (item.formula.selected or "").strip()
@@ -64,14 +66,15 @@ def chunk_evidence(evidence: IngestionResult, document_id: str) -> list[Document
     example_section: tuple[str, ...] | None = None
     example_parts: list[str] = []
     example_pages: dict[int, None] = {}
-    example_items: list[tuple[str, str, tuple[int, ...], str]] = []
+    example_items: list[tuple[str, Element, tuple[int, ...]]] = []
     linked_captions = {
         (region.page, " ".join(item.caption.split()))
         for item in evidence.elements if item.kind in {"table", "figure"} and item.caption
         for region in item.regions
     }
 
-    def append(text: str, kind: str, section: tuple[str, ...], pages: tuple[int, ...], label: str = "") -> None:
+    def append(text: str, kind: str, section: tuple[str, ...], pages: tuple[int, ...],
+               label: str = "", *, item: Element | None = None) -> None:
         metadata = {
             "document_id": document_id,
             "pdf_sha256": evidence.sha256,
@@ -82,6 +85,8 @@ def chunk_evidence(evidence: IngestionResult, document_id: str) -> list[Document
             "type": kind,
             "label": label,
         }
+        if item is not None and kind == "figure" and item.figure_text is not None and len(item.regions) == 1:
+            metadata["figure_bounds"] = list(item.regions[0].bounds)
         identity = json.dumps([len(chunks), metadata, text], sort_keys=True, ensure_ascii=False)
         chunks.append(Document(id=sha256(identity.encode("utf-8")).hexdigest(), page_content=text, metadata=metadata))
 
@@ -96,8 +101,9 @@ def chunk_evidence(evidence: IngestionResult, document_id: str) -> list[Document
         nonlocal example_section
         if example_section is not None:
             append("\n\n".join(example_parts), "text", example_section, tuple(example_pages))
-            for text, kind, pages, label in example_items:
-                append(text, kind, example_section, pages, label)
+            for text, item, pages in example_items:
+                kind = item.kind if item.kind in _STRUCTURED else "text"
+                append(text, kind, example_section, pages, item.label or "", item=item)
         example_section = None
         example_parts.clear()
         example_pages.clear()
@@ -125,11 +131,11 @@ def chunk_evidence(evidence: IngestionResult, document_id: str) -> list[Document
             example_parts.append(text)
             example_pages.update(dict.fromkeys(pages))
             if structured or item.kind == "caption":
-                example_items.append((text, item.kind if structured else "text", pages, item.label or ""))
+                example_items.append((text, item, pages))
             continue
         if structured or item.kind == "caption":
             flush_prose()
-            append(text, item.kind if structured else "text", item.section, pages, item.label or "")
+            append(text, item.kind if structured else "text", item.section, pages, item.label or "", item=item)
             continue
         for part, part_pages in _prose_by_page(item, pages):
             source = item.section, part_pages
