@@ -24,7 +24,7 @@ The lock records the base package and pytest dependencies verified on Windows wi
 
 The setup checks run without a PDF or Gemini credentials. `Settings()` reads the process environment and an optional `.env` in the current directory. The environment takes precedence, and the default data directory is `data` relative to the working directory.
 
-For later provider integration, copy [`.env.example`](.env.example) to `.env` if you do not already have one. Keep `GOOGLE_API_KEY` in an ignored local `.env` or the server environment. Store local PDFs, indexes, and generated outputs under `data/` or in a temporary directory.
+For Gemini figure descriptions or answers, copy [`.env.example`](.env.example) to `.env` if you do not already have one. Keep `GOOGLE_API_KEY` in an ignored local `.env` or the server environment. Store local PDFs, indexes, and generated outputs under `data/` or in a temporary directory.
 
 ## PDF ingestion
 
@@ -77,6 +77,34 @@ Run the end-to-end check with two synthetic PDFs once the model weights are avai
 ```powershell
 $env:NIDUSLAB_VERIFY_RETRIEVAL = '1'
 & $py -m pytest -q tests/test_retrieval_integration.py
+```
+
+## Local answering
+
+Install `.[retrieval,vision]` and build the selected index as shown above. The answer chain sends the question and its retrieved evidence excerpts to Gemini. The caller supplies the loaded index.
+
+```python
+from app.chains import answer_question, gemini_generator
+from app.config import Settings
+from app.retrieval import SentenceTransformerEmbeddings, load_index
+
+settings = Settings()
+if settings.google_api_key is None:
+    raise SystemExit("Configure GOOGLE_API_KEY to generate answers.")
+index = load_index(settings.data_dir / "indexes", "textbook", SentenceTransformerEmbeddings())
+generator = gemini_generator(settings.google_api_key)
+response = answer_question("Does ridge or lasso set coefficients exactly to zero?", index, generator)
+print(response.model_dump_json(indent=2))
+```
+
+The chain returns an answer and sources with physical PDF pages. When the question requires arithmetic, Python validates the cited formula, values, and units, then renders the formula, substitution, and result. The evaluator supports plain arithmetic equations and prose models that state an intercept, named weights, and units. Inputs need a name when the unit is shared or the formula is unitless. Insufficient evidence or an unverified calculation yields an empty source list. Provider failures raise errors.
+
+To reproduce the local house-price check, build the textbook index, then point the integration test at the same PDF. The test uses local retrieval and supplies a calculation proposal in place of Gemini.
+
+```powershell
+$env:NIDUSLAB_VERIFY_RETRIEVAL = '1'
+$env:NIDUSLAB_TEXTBOOK_PDF = 'data/Machine_Learning_Essentials.pdf'
+& $py -m pytest -q tests/test_retrieval_integration.py -k house_price
 ```
 
 ## Optional Docling benchmark

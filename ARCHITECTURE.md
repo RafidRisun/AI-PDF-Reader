@@ -84,7 +84,7 @@ The [Docling benchmark](DOCLING_BENCHMARK.md) supports using linked numbered cap
 
 1. Trim and validate the question. Resolve the authorized document before searching its FAISS and BM25 indexes. Combine the rankings with reciprocal rank fusion.
 2. Send selected evidence and stable IDs to Gemini via LangChain. Treat PDF content as untrusted data. Request structured output containing answerability, answer text, source IDs, and any proposed calculation. Validate cited IDs against the retrieved evidence from that document.
-3. Validate calculations against the retrieved formula, input values, and units. Execute them in Python using a bounded expression evaluator with approved operations. Show the actual substitution and result.
+3. Request a verbatim formula passage and source-backed input quantities. Derive the expression in Python from a complete arithmetic equation or a prose model with an intercept and named weights. Verify each value and unit against the question or cited evidence. Evaluate the expression with bounded Decimal arithmetic and show the formula, substitution, and result.
 4. Abstain with empty sources when evidence is insufficient. Report dependency errors separately from abstentions.
 
 ## API contract
